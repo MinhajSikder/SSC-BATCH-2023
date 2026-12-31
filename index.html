@@ -290,10 +290,10 @@
         <button class="btn btn-sm btn-danger" style="margin-top:8px;" onclick="clearDemoLedger()">ডেমো/টেস্ট হিসাব ক্লিয়ার করুন (৳0)</button>
       </div>
 
-      <!-- SUPER ADMIN ONLY: FULL TRXID CONTROL & EDIT -->
+      <!-- SUPER ADMIN ONLY: FULL TRXID & FUND CONTROL -->
       <div id="superLedgerSection" class="card" style="display:none;">
         <h3>🧾 ফান্ড ও TrxID কন্ট্রোল (শুধু Super Admin)</h3>
-        <small style="color:var(--muted); display:block; margin-bottom:8px;">ভুল Approve করা TrxID Reject/Pending, এডিট বা ডিলিট করতে পারবেন</small>
+        <small style="color:var(--muted); display:block; margin-bottom:8px;">ভুল Approve করা TrxID Reject/Pending, টাকা/ইভেন্ট এডিট বা ডিলিট করতে পারবেন</small>
         <div id="superLedgerList"></div>
       </div>
 
@@ -326,7 +326,7 @@
 
       <!-- ALL ADMINS: MEMBERS -->
       <div class="card">
-        <h3>➕ নতুন মেম্বার যোগ / পরিচালনা</h3>
+        <h3>➕ নতুন মেম্বার যোগ / এডিট / পরিচালনা</h3>
         <label>মেম্বার আইডি</label>
         <input type="text" id="newMemberId" placeholder="যেমন: SSC23-05">
         <label>মেম্বারের নাম</label>
@@ -341,7 +341,7 @@
         <div id="adminMemberList" style="margin-top:12px;"></div>
       </div>
 
-      <!-- ALL ADMINS: NOTICES -->
+      <!-- ALL ADMINS: NOTICES & EXPENSES -->
       <div class="card">
         <h3>📝 নোটিশ ও খরচ যোগ / এডিট</h3>
         <label>শিরোনাম / কাজের বিবরণ</label>
@@ -376,6 +376,46 @@
       <button class="btn btn-sm btn-muted" onclick="closeModal('memberModal')">বন্ধ</button>
     </div>
     <div id="modalMemberBody"></div>
+  </div>
+</div>
+
+<!-- EDIT MEMBER MODAL -->
+<div id="editMemberModal" class="modal-backdrop" onclick="closeModalOnBackdrop(event, 'editMemberModal')">
+  <div class="modal-card">
+    <div class="card-header-flex">
+      <h3>মেম্বার এডিট</h3>
+      <button class="btn btn-sm btn-muted" onclick="closeModal('editMemberModal')">বন্ধ</button>
+    </div>
+    <input type="hidden" id="editMemberOldId">
+    <label>মেম্বার আইডি</label>
+    <input type="text" id="editMemberId">
+    <label>মেম্বারের নাম</label>
+    <input type="text" id="editMemberName">
+    <label>ফোন নম্বর</label>
+    <input type="tel" id="editMemberPhone">
+    <label>Blood Group</label>
+    <input type="text" id="editMemberBlood">
+    <label>Email</label>
+    <input type="email" id="editMemberEmail">
+    <button class="btn btn-success" onclick="saveMemberEdit()">আপডেট সেভ করুন</button>
+  </div>
+</div>
+
+<!-- EDIT NOTICE / EXPENSE MODAL -->
+<div id="editNoticeModal" class="modal-backdrop" onclick="closeModalOnBackdrop(event, 'editNoticeModal')">
+  <div class="modal-card">
+    <div class="card-header-flex">
+      <h3>নোটিশ / খরচ এডিট</h3>
+      <button class="btn btn-sm btn-muted" onclick="closeModal('editNoticeModal')">বন্ধ</button>
+    </div>
+    <input type="hidden" id="editNoticeId">
+    <label>শিরোনাম / কাজের বিবরণ</label>
+    <input type="text" id="editNoticeTitle">
+    <label>খরচের পরিমাণ (৳) — শুধু নোটিশ হলে 0</label>
+    <input type="number" id="editNoticeAmount" min="0">
+    <label>তারিখ</label>
+    <input type="text" id="editNoticeDate">
+    <button class="btn btn-success" onclick="saveNoticeEdit()">আপডেট সেভ করুন</button>
   </div>
 </div>
 
@@ -610,6 +650,49 @@
     openModal('memberModal');
   }
 
+  function openEditMemberModal(memberId) {
+    if (!currentAdmin) return;
+    const member = data.members.find(m => m.id === memberId);
+    if (!member) return;
+    document.getElementById('editMemberOldId').value = member.id;
+    document.getElementById('editMemberId').value = member.id;
+    document.getElementById('editMemberName').value = member.name;
+    document.getElementById('editMemberPhone').value = member.phone || '';
+    document.getElementById('editMemberBlood').value = member.blood || '';
+    document.getElementById('editMemberEmail').value = member.email || '';
+    openModal('editMemberModal');
+  }
+
+  function saveMemberEdit() {
+    if (!currentAdmin) return;
+    const oldId = document.getElementById('editMemberOldId').value;
+    const newId = document.getElementById('editMemberId').value.trim();
+    const name = document.getElementById('editMemberName').value.trim();
+    const phone = document.getElementById('editMemberPhone').value.trim();
+    const blood = document.getElementById('editMemberBlood').value.trim();
+    const email = document.getElementById('editMemberEmail').value.trim();
+
+    if (!newId || !name) { alert("আইডি ও নাম দুটোই দিন!"); return; }
+    if (data.members.some(m => m.id !== oldId && m.id.toLowerCase() === newId.toLowerCase())) {
+      alert("এই আইডি অন্য মেম্বারের আছে!"); return;
+    }
+
+    const idx = data.members.findIndex(m => m.id === oldId);
+    if (idx === -1) return;
+
+    data.members[idx] = { id: newId, name, phone, blood, email };
+    data.payments.forEach(p => {
+      if (p.memberId === oldId) {
+        p.memberId = newId;
+        p.memberName = name;
+      }
+    });
+
+    closeModal('editMemberModal');
+    saveData();
+    alert("মেম্বারের তথ্য আপডেট হয়েছে!");
+  }
+
   function selectMethod(method, el) {
     selectedMethod = method;
     document.querySelectorAll('.method-opt').forEach(m => m.classList.remove('selected'));
@@ -642,8 +725,8 @@
       document.getElementById('adminBadge').textContent =
         superMode ? `Super: ${currentAdmin.username}` : `Admin: ${currentAdmin.username}`;
       document.getElementById('roleSummaryNote').textContent = superMode
-        ? 'আপনার পূর্ণ নিয়ন্ত্রণ আছে: TrxID এডিট/Reject, অ্যাডমিন যোগ/ডিলিট, নম্বর পরিবর্তন, গ্যালারি, ইভেন্ট, মেম্বার ও নোটিশ।'
-        : 'আপনার অনুমতি: ইভেন্ট যোগ/মুছা, নোটিশ পরিবর্তন, TrxID Pending Approve/Reject ও মেম্বার যোগ/বাদ।';
+        ? 'আপনার পূর্ণ নিয়ন্ত্রণ আছে: ফান্ড/TrxID এডিট ও Reject, মেম্বার এডিট, অ্যাডমিন যোগ/ডিলিট, নম্বর পরিবর্তন, গ্যালারি, ইভেন্ট ও নোটিশ।'
+        : 'আপনার অনুমতি: ইভেন্ট যোগ/মুছা, নোটিশ পরিবর্তন, মেম্বার যোগ/এডিট/বাদ ও Pending TrxID Approve/Reject।';
       renderSerialAdmins();
       renderSuperLedger();
     }
@@ -966,12 +1049,29 @@
     if (!currentAdmin) return;
     const n = data.notices.find(x => x.id === id);
     if (!n) return;
-    const title = prompt("নতুন শিরোনাম লিখুন:", n.title);
-    if (title === null) return;
-    const amount = Number(prompt("খরচের পরিমাণ (৳, নোটিশ হলে 0):", n.amount));
-    n.title = title.trim() || n.title;
+    document.getElementById('editNoticeId').value = n.id;
+    document.getElementById('editNoticeTitle').value = n.title;
+    document.getElementById('editNoticeAmount').value = n.amount;
+    document.getElementById('editNoticeDate').value = n.date || '';
+    openModal('editNoticeModal');
+  }
+
+  function saveNoticeEdit() {
+    if (!currentAdmin) return;
+    const id = Number(document.getElementById('editNoticeId').value);
+    const n = data.notices.find(x => x.id === id);
+    if (!n) return;
+    const title = document.getElementById('editNoticeTitle').value.trim();
+    const amount = Number(document.getElementById('editNoticeAmount').value);
+    const date = document.getElementById('editNoticeDate').value.trim();
+
+    if (!title) { alert("শিরোনাম লিখুন!"); return; }
+    n.title = title;
     n.amount = Number.isNaN(amount) ? n.amount : Math.max(0, amount);
+    n.date = date || n.date;
+    closeModal('editNoticeModal');
     saveData();
+    alert("নোটিশ / খরচ আপডেট হয়েছে!");
   }
 
   function deleteNotice(id) {
@@ -1139,7 +1239,10 @@
     document.getElementById('adminMemberList').innerHTML = data.members.map(m => `
       <div class="list-item">
         <div class="list-info"><strong>${m.name}</strong><small>${m.id} • ${m.blood || '-'}</small></div>
-        <button class="btn btn-sm btn-danger" onclick="removeMember('${m.id}')">বাদ দিন</button>
+        <div class="row-actions">
+          <button class="btn btn-sm" onclick="openEditMemberModal('${m.id}')">এডিট</button>
+          <button class="btn btn-sm btn-danger" onclick="removeMember('${m.id}')">বাদ দিন</button>
+        </div>
       </div>
     `).join('');
 
